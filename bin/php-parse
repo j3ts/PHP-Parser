@@ -8,6 +8,15 @@ foreach ([__DIR__ . '/../../../autoload.php', __DIR__ . '/../vendor/autoload.php
     }
 }
 
+// Fallback autoloader so the packaged phar can resolve PhpParser classes from lib/.
+spl_autoload_register(function ($class_name) {
+    $file = __DIR__ . '/../lib/' . $class_name . '.php';
+    $file = str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, $file);
+    if (file_exists($file)) {
+        require $file;
+    }
+});
+
 ini_set('xdebug.max_nesting_level', 3000);
 
 // Disable Xdebug var_dump() output truncation
@@ -44,6 +53,7 @@ foreach ($files as $file) {
         $code = $file;
         fwrite(STDERR, "====> Code $code\n");
     } else {
+        $file = realpath($file);
         if (!file_exists($file)) {
             fwrite(STDERR, "File $file does not exist.\n");
             exit(1);
@@ -82,7 +92,13 @@ foreach ($files as $file) {
             echo $prettyPrinter->prettyPrintFile($stmts), "\n";
         } elseif ('json-dump' === $operation) {
             fwrite(STDERR, "==> JSON dump:\n");
-            echo json_encode($stmts, JSON_PRETTY_PRINT), "\n";
+            $jsonSubstitute = 0;
+            if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+                $jsonSubstitute = JSON_INVALID_UTF8_SUBSTITUTE;
+            } elseif (defined('JSON_PARTIAL_OUTPUT_ON_ERROR')) {
+                $jsonSubstitute = JSON_PARTIAL_OUTPUT_ON_ERROR;
+            }
+            echo json_encode($stmts, JSON_PRETTY_PRINT | $jsonSubstitute), "\n";
         } elseif ('var-dump' === $operation) {
             fwrite(STDERR, "==> var_dump():\n");
             var_dump($stmts);

@@ -117,7 +117,7 @@ class String_ extends Scalar {
                     return self::$replacements[$str];
                 }
                 if ('x' === $str[0] || 'X' === $str[0]) {
-                    return chr(hexdec(substr($str, 1)));
+                    return self::singleByteHexReplacement(substr($str, 1));
                 }
                 if ('u' === $str[0]) {
                     $dec = hexdec($matches[2]);
@@ -129,6 +129,19 @@ class String_ extends Scalar {
             },
             $str
         );
+    }
+
+    /**
+     * Keeps single-byte hex escapes > 0x7F as literal "\xNN" text rather than emitting the raw
+     * (invalid-UTF-8) byte, so the value survives JSON encoding and round-trips to source.
+     */
+    private static function singleByteHexReplacement(string $hexstr): string {
+        $num = hexdec($hexstr);
+        if ($num <= 0x7F) {
+            return chr($num);
+        } else {
+            return '\x' . $hexstr;
+        }
     }
 
     /**
